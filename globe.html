@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Terrains à vendre à Douala, Missolé 2 – carte interactive | Terrapro SARL</title>
+<meta name="description" content="Terrains titrés à vendre à Missolé 2, Douala, près du futur port Douala-Dibamba : lots dès 500 m² à 4 000 FCFA le m², paiement en 2 tranches. Voir les terrains sur le globe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="lib/maplibre-gl.css" rel="stylesheet">
+<script src="lib/maplibre-gl.js"></script>
+<style>
+  :root {
+    --foret: #10382A;
+    --foret-clair: #1D5440;
+    --ocre: #E3A82B;
+    --papier: #F6F3EA;
+    --encre: #16201B;
+    --gris: #5E6B64;
+    --font: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #02060A; font-family: var(--font); color: var(--encre); }
+  #map { position: absolute; inset: 0; }
+
+  .titre {
+    position: absolute; top: 20px; left: 24px; z-index: 2;
+    color: var(--papier); pointer-events: none;
+  }
+  .titre h1 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.8rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  .titre p { margin: 6px 0 0; font-size: 1rem; opacity: .8; }
+
+  .liste {
+    position: absolute; left: 24px; bottom: 24px; z-index: 2;
+    width: min(320px, calc(100% - 48px)); max-height: 46vh; overflow-y: auto;
+    background: var(--foret); color: var(--papier);
+    border-radius: 14px; padding: 8px;
+  }
+  .liste button {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    width: 100%; padding: 12px 14px; border: 0; border-radius: 10px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  }
+  .liste button:hover, .liste button.actif { background: var(--foret-clair); }
+  .liste button:focus-visible { outline: 2px solid var(--ocre); outline-offset: 2px; }
+  .liste .nom { font-weight: 600; }
+  .liste .prix { color: var(--ocre); font-weight: 600; white-space: nowrap; }
+
+  .repere {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--ocre); border: 3px solid var(--papier);
+    box-shadow: 0 0 0 6px rgba(227,168,43,.3); cursor: pointer;
+  }
+
+  .fiche {
+    position: absolute; top: 24px; right: 24px; z-index: 3;
+    width: min(340px, calc(100% - 48px));
+    background: var(--papier); border-radius: 16px; overflow: hidden;
+    transform: translateX(120%); transition: transform .35s ease;
+  }
+  .fiche.ouverte { transform: none; }
+  .fiche { max-height: calc(100% - 48px); overflow-y: auto; }
+  .fiche .photo {
+    height: 190px; position: relative; overflow: hidden;
+    background: linear-gradient(160deg, var(--foret-clair), var(--foret));
+    color: var(--papier); font-size: .9rem;
+  }
+  .fiche .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fiche .vignettes { display: flex; gap: 6px; padding: 8px 20px 0; }
+  .fiche .vignettes img {
+    width: 56px; height: 40px; object-fit: cover; border-radius: 6px; cursor: pointer;
+    opacity: .6; border: 2px solid transparent;
+  }
+  .fiche .vignettes img.actif { opacity: 1; border-color: var(--ocre); }
+  .fiche .note { margin: 0 0 16px; font-size: .95rem; line-height: 1.45; }
+  .fiche .corps { padding: 18px 20px 20px; }
+  .fiche h2 { margin: 0 0 4px; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
+  .fiche .lieu { margin: 0 0 14px; color: var(--gris); }
+  .fiche dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 16px; }
+  .fiche dt { color: var(--gris); }
+  .fiche dd { margin: 0; font-weight: 600; }
+  .fiche .actions { display: flex; gap: 10px; }
+  .fiche a, .fiche .fermer {
+    flex: 1; padding: 12px; border-radius: 10px; border: 0; font: inherit; font-weight: 600;
+    text-align: center; text-decoration: none; cursor: pointer;
+  }
+  .fiche a { background: var(--foret); color: var(--papier); }
+  .fiche .fermer { background: #E6E1D3; color: var(--encre); flex: 0 0 auto; padding: 12px 16px; }
+
+  .liste .annonces { display: block; padding: 10px 14px 6px; color: var(--ocre); font-weight: 600; text-decoration: none; }
+  .fiche .detail { display: block; margin: 0 0 14px; color: var(--foret); font-weight: 600; }
+  @media (max-width: 640px) {
+    .fiche { top: auto; bottom: 16px; right: 16px; left: 16px; width: auto; transform: translateY(130%); }
+    .liste { bottom: 16px; left: 16px; max-height: 34vh; }
+  }
+  @media (prefers-reduced-motion: reduce) { .fiche { transition: none; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="titre">
+  <h1>Terrains au Cameroun</h1>
+  <p>Clique sur un terrain pour voir sa fiche</p>
+</div>
+
+<nav class="liste" id="liste" aria-label="Liste des terrains">
+  <a class="annonces" href="terrains/index.html">Voir toutes les annonces →</a>
+</nav>
+<noscript>
+  <p><a href="terrains/missole-2-tf-11070.html">Terrain à vendre à Missolé 2, Douala – TF 11070</a></p>
+  <p><a href="terrains/missole-2-tf-10227.html">Terrain à vendre à Missolé 2, Douala – TF 10227</a></p>
+</noscript>
+
+<aside class="fiche" id="fiche" aria-live="polite">
+  <div class="photo" id="f-photo"><img id="f-img" alt="Photo du terrain"></div>
+  <div class="vignettes" id="f-vignettes"></div>
+  <div class="corps">
+    <h2 id="f-nom"></h2>
+    <p class="lieu" id="f-lieu"></p>
+    <p class="note" id="f-note"></p>
+    <a class="detail" id="f-detail" href="#">Voir l'annonce complète →</a>
+    <dl>
+      <dt>Prix</dt><dd id="f-prix"></dd>
+      <dt>Surface</dt><dd id="f-surface"></dd>
+      <dt>Titre foncier</dt><dd id="f-titre"></dd>
+      <dt>Paiement</dt><dd id="f-paiement"></dd>
+    </dl>
+    <div class="actions">
+      <a id="f-contact" href="#" target="_blank" rel="noopener">Contacter sur WhatsApp</a>
+      <button class="fermer" id="f-fermer" type="button">Fermer</button>
+    </div>
+  </div>
+</aside>
+
+<script>
+  // ====== TES TERRAINS À VENDRE ======
+  const terrains = [
+    { id: "tf-11070", page: "terrains/missole-2-tf-11070.html", nom: "Lotissement Missolé 2 – TF 11070", ville: "Douala", quartier: "Missolé 2, après le pont de la Dibamba",
+      lat: 3.9655, lng: 9.8739,
+      prix: "4 000 FCFA / m²", surface: "Lots dès 500 m² (2 ha disponibles sur 37 ha)",
+      titre: "TF 11070/SM", paiement: "En 2 tranches possible",
+      note: "Proche du projet de port Douala-Dibamba. Terrain à fort potentiel de développement, idéal pour investir.",
+      photos: ["images/terrain-1.jpg", "images/terrain-2.jpg", "images/terrain-3.jpg"],
+      // Contour du titre foncier : bornes B1 à B15 du plan (UTM 32N) converties en GPS
+      contour: [[9.877016,3.969926],[9.876454,3.968238],[9.875768,3.966179],[9.874982,3.96382],[9.874268,3.961675],[9.873568,3.959574],[9.871953,3.960364],[9.870537,3.961058],[9.871189,3.963018],[9.871835,3.964957],[9.872481,3.966895],[9.873126,3.968834],[9.873264,3.968834],[9.875161,3.968868],[9.876542,3.96964],[9.877016,3.969926]] },
+    { id: "tf-10227", page: "terrains/missole-2-tf-10227.html", nom: "Lotissement Missolé 2 – TF 10227", ville: "Douala", quartier: "Missolé 2, à 500 m du projet de port Douala-Dibamba",
+      lat: 3.975988, lng: 9.888613,
+      prix: "4 000 FCFA / m²", surface: "Lots dès 500 m² (1 ha disponible)",
+      titre: "TF 10227/SM", paiement: "En 2 tranches possible",
+      note: "À 500 mètres du projet de port Douala-Dibamba.",
+      photos: ["images/tf10227-1.jpg", "images/tf10227-2.jpg", "images/tf10227-3.jpg"],
+      // Contour du titre foncier : bornes du plan (UTM 32N) converties en GPS
+      contour: [[9.890755,3.978846],[9.890882,3.978504],[9.891086,3.978186],[9.891505,3.977798],[9.8916,3.9775],[9.891625,3.977318],[9.891583,3.976707],[9.89128,3.975916],[9.891281,3.975291],[9.891361,3.974679],[9.89124,3.973812],[9.890914,3.973521],[9.886198,3.973221],[9.886031,3.973732],[9.886061,3.974178],[9.886064,3.974626],[9.885873,3.975343],[9.885923,3.97578],[9.885919,3.976059],[9.885689,3.97691],[9.885577,3.977489],[9.885566,3.978008],[9.885661,3.978099],[9.887015,3.978238],[9.887014,3.978282],[9.88731,3.978343],[9.887987,3.978412],[9.888592,3.978497],[9.889123,3.978604],[9.889146,3.978183],[9.888443,3.977879],[9.887942,3.977263],[9.887934,3.976862],[9.888294,3.976441],[9.888831,3.977004],[9.889543,3.977234],[9.889985,3.977177],[9.890217,3.977334],[9.890198,3.977618],[9.890229,3.978199],[9.890449,3.978594],[9.890755,3.978846]] }
+  ];
+  const VUE_TERRAINS = { center: [9.8812, 3.9686], zoom: 13.6 };
+  const numeroWhatsApp = "237658951880"; // Terrapro SARL, sans le +
+
+  // ====== LA CARTE ======
+  const map = new maplibregl.Map({
+    container: "map",
+    style: {
+      version: 8,
+      projection: { type: "globe" },
+      sources: {
+        satellite: {
+          type: "raster", tileSize: 256, maxzoom: 18,
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+          attribution: "Imagerie © Esri"
+        }
+      },
+      layers: [{ id: "satellite", type: "raster", source: "satellite" }],
+      sky: { "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 5, 1, 7, 0] }
+    },
+    center: [-30, 15],
+    zoom: 1.4
+  });
+  map.addControl(new maplibregl.NavigationControl(), "top-right");
+
+  const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let tourne = !reduit;
+
+  function rotation() {
+    if (!tourne) return;
+    const c = map.getCenter();
+    map.easeTo({ center: [c.lng + 8, c.lat], duration: 1000, easing: t => t });
+  }
+  map.on("moveend", rotation);
+  map.on("mousedown", () => tourne = false);
+  map.on("touchstart", () => tourne = false);
+
+  const demande = new URLSearchParams(location.search).get("terrain");
+  map.on("load", () => {
+    // Contours des terrains, avec halo lumineux
+    terrains.forEach((t, i) => {
+      if (!t.contour) return;
+      map.addSource("contour-" + i, { type: "geojson", data: { type: "Feature", geometry: { type: "Polygon", coordinates: [t.contour] } } });
+      map.addLayer({ id: "fond-" + i, type: "fill", source: "contour-" + i, paint: { "fill-color": "#E3A82B", "fill-opacity": 0.18 } });
+      map.addLayer({ id: "halo-" + i, type: "line", source: "contour-" + i, paint: { "line-color": "#E3A82B", "line-width": 10, "line-blur": 8, "line-opacity": 0.5 } });
+      map.addLayer({ id: "trait-" + i, type: "line", source: "contour-" + i, paint: { "line-color": "#E3A82B", "line-width": 2.5 } });
+    });
+    const cible = terrains.findIndex(t => t.id === demande);
+    if (cible >= 0) { tourne = false; ouvrir(terrains[cible], cible); return; }
+    rotation();
+    // Après quelques secondes, on plonge sur le Cameroun
+    setTimeout(() => {
+      tourne = false;
+      if (reduit) { map.jumpTo(VUE_TERRAINS); return; }
+      // Plongée sur le Cameroun, puis sur les terrains de Missolé
+      map.stop();
+      map.flyTo({ center: [11.5, 4.5], zoom: 5.5, duration: 5000 });
+      setTimeout(() => map.flyTo({ ...VUE_TERRAINS, duration: 4000 }), 5300);
+    }, reduit ? 0 : 4000);
+  });
+
+  // ====== REPÈRES ET LISTE ======
+  const liste = document.getElementById("liste");
+  const fiche = document.getElementById("fiche");
+  const boutons = [];
+
+  function ouvrir(t, i) {
+    tourne = false;
+    document.getElementById("f-nom").textContent = t.nom;
+    document.getElementById("f-lieu").textContent = t.quartier + ", " + t.ville;
+    document.getElementById("f-prix").textContent = t.prix;
+    document.getElementById("f-surface").textContent = t.surface;
+    document.getElementById("f-titre").textContent = t.titre;
+    document.getElementById("f-paiement").textContent = t.paiement;
+    document.getElementById("f-note").textContent = t.note || "";
+    const det = document.getElementById("f-detail");
+    det.hidden = !t.page; if (t.page) det.href = t.page;
+    const img = document.getElementById("f-img");
+    const vign = document.getElementById("f-vignettes");
+    const photos = t.photos || [];
+    vign.innerHTML = "";
+    img.hidden = !photos.length;
+    if (photos.length) img.src = photos[0];
+    photos.forEach((p, k) => {
+      const v = document.createElement("img");
+      v.src = p; v.alt = "Photo " + (k + 1);
+      if (k === 0) v.classList.add("actif");
+      v.addEventListener("click", () => {
+        img.src = p;
+        vign.querySelectorAll("img").forEach(x => x.classList.toggle("actif", x === v));
+      });
+      vign.appendChild(v);
+    });
+    const msg = "Bonjour, je suis intéressé par le terrain « " + t.nom + " » à " + t.ville + ".";
+    document.getElementById("f-contact").href = "https://wa.me/" + numeroWhatsApp + "?text=" + encodeURIComponent(msg);
+    fiche.classList.add("ouverte");
+    boutons.forEach((b, j) => b.classList.toggle("actif", j === i));
+    map.flyTo({ center: [t.lng, t.lat], zoom: 15, duration: reduit ? 0 : 3000 });
+  }
+
+  terrains.forEach((t, i) => {
+    const el = document.createElement("div");
+    el.className = "repere";
+    el.title = t.nom + " – " + t.ville;
+    el.addEventListener("click", () => ouvrir(t, i));
+    new maplibregl.Marker({ element: el }).setLngLat([t.lng, t.lat]).addTo(map);
+
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = '<span class="nom"></span><span class="prix"></span>';
+    b.querySelector(".nom").textContent = t.nom;
+    b.querySelector(".prix").textContent = t.prix.replace(" 000 000", " M");
+    b.addEventListener("click", () => ouvrir(t, i));
+    liste.appendChild(b);
+    boutons.push(b);
+  });
+
+  document.getElementById("f-fermer").addEventListener("click", () => {
+    fiche.classList.remove("ouverte");
+    boutons.forEach(b => b.classList.remove("actif"));
+    map.flyTo({ ...VUE_TERRAINS, duration: reduit ? 0 : 2500 });
+  });
+</script>
+</body>
+</html>
