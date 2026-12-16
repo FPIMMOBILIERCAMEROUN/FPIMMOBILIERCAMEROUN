@@ -89,10 +89,26 @@
   .fiche .fermer { background: #E6E1D3; color: var(--encre); flex: 0 0 auto; padding: 12px 16px; }
 
   .liste .annonces { display: block; padding: 10px 14px 6px; color: var(--ocre); font-weight: 600; text-decoration: none; }
-  .fiche .detail { display: block; margin: 0 0 14px; color: var(--foret); font-weight: 600; }
+  .fiche .actions a { background: var(--foret); color: var(--papier); }
+  .fiche a.detail { display: block; flex: none; margin: 0 0 14px; padding: 0; background: none; color: var(--foret); text-align: left; text-decoration: underline; }
   @media (max-width: 640px) {
-    .fiche { top: auto; bottom: 16px; right: 16px; left: 16px; width: auto; transform: translateY(130%); }
-    .liste { bottom: 16px; left: 16px; max-height: 34vh; }
+    /* Sur téléphone : petite fiche en bas, le globe reste visible au-dessus */
+    .titre { top: 14px; left: 16px; }
+    .titre p { font-size: .85rem; }
+    .liste { bottom: 12px; left: 12px; width: calc(100% - 24px); max-height: 24vh; padding: 4px; }
+    .liste button { padding: 8px 10px; font-size: .9rem; }
+    .liste .annonces { padding: 6px 10px 2px; font-size: .85rem; }
+    body.fiche-ouverte .liste { display: none; }
+    .fiche { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; max-height: 40vh; border-radius: 14px; transform: translateY(130%); }
+    .fiche .photo { height: 96px; }
+    .fiche .vignettes { display: none; }
+    .fiche .corps { padding: 12px 14px 14px; }
+    .fiche h2 { font-size: 1.1rem; }
+    .fiche .lieu { margin: 0 0 6px; font-size: .85rem; }
+    .fiche .note { display: none; }
+    .fiche dl { gap: 2px 10px; margin: 0 0 8px; font-size: .85rem; }
+    .fiche a.detail { margin: 0 0 8px; font-size: .9rem; }
+    .fiche .actions a, .fiche .fermer { padding: 10px; font-size: .9rem; }
   }
   @media (prefers-reduced-motion: reduce) { .fiche { transition: none; } }
 </style>
@@ -249,8 +265,12 @@
     const msg = "Bonjour, je suis intéressé par le terrain « " + t.nom + " » à " + t.ville + ".";
     document.getElementById("f-contact").href = "https://wa.me/" + numeroWhatsApp + "?text=" + encodeURIComponent(msg);
     fiche.classList.add("ouverte");
+    document.body.classList.add("fiche-ouverte");
     boutons.forEach((b, j) => b.classList.toggle("actif", j === i));
-    map.flyTo({ center: [t.lng, t.lat], zoom: 15, duration: reduit ? 0 : 3000 });
+    // Sur téléphone, on garde le terrain visible au-dessus de la fiche
+    const mobile = innerWidth <= 640;
+    map.flyTo({ center: [t.lng, t.lat], zoom: mobile ? 14.5 : 15, duration: reduit ? 0 : 3000,
+      padding: mobile ? { top: 70, bottom: innerHeight * 0.42, left: 0, right: 0 } : 0 });
   }
 
   terrains.forEach((t, i) => {
@@ -272,8 +292,9 @@
 
   document.getElementById("f-fermer").addEventListener("click", () => {
     fiche.classList.remove("ouverte");
+    document.body.classList.remove("fiche-ouverte");
     boutons.forEach(b => b.classList.remove("actif"));
-    map.flyTo({ ...VUE_TERRAINS, duration: reduit ? 0 : 2500 });
+    map.flyTo({ ...VUE_TERRAINS, padding: 0, duration: reduit ? 0 : 2500 });
   });
 </script>
 </body>
